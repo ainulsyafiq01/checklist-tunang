@@ -34,12 +34,19 @@ button{background:none;border:0;padding:10px;color:var(--accent);font-weight:600
 .add button{background:var(--accent);color:var(--on);border-radius:8px}
 #msg{color:var(--warn);margin:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chart{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+#pie{width:150px;height:150px;border-radius:50%;flex:none;margin:0 auto}
+#leg{list-style:none;margin:0;padding:0;flex:1;min-width:200px;font-size:13px;font-variant-numeric:tabular-nums}
+#leg li{display:flex;gap:8px;align-items:baseline;padding:3px 0}
+#leg i{width:10px;height:10px;border-radius:2px;flex:none}
+#leg span{flex:1;min-width:0}
 </style>
 </head>
 <body>
 <main>
 <header><h1>Checklist Tunang</h1><p class="sub" id="prog">Memuatkan senarai…</p><div class="bar"><i id="fill"></i></div><p class="sub">Disimpan online. Sesiapa yang ada link penuh boleh tengok dan ubah.</p></header>
 <dl class="sum"><div><dt>Jumlah bajet</dt><dd id="sB">RM 0</dd></div><div><dt>Jumlah harga</dt><dd id="sH">RM 0</dd></div><div><dt>Dah dibayar</dt><dd id="sD">RM 0</dd></div><div><dt>Baki bayaran</dt><dd id="sK">RM 0</dd></div></dl>
+<section><h2>Perbelanjaan</h2><p class="sub" id="pe">Isi Harga (RM) pada mana-mana item untuk lihat carta.</p><div class="chart" id="ch" hidden><div id="pie" role="img" aria-label="Carta bulatan perbelanjaan ikut kategori"></div><ul id="leg"></ul></div></section>
 <p id="msg" hidden></p>
 <div id="list"></div>
 <form class="add" id="add" hidden><h2>Tambah item</h2><input id="nt" placeholder="Contoh: Baju tunang" required><select id="nc"></select><button>Tambah</button></form>
@@ -54,7 +61,21 @@ const rm=n=>"RM "+n.toLocaleString("en-MY",{maximumFractionDigits:2});
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 function fail(){$("msg").textContent="Tak dapat simpan. Cuba semula sekejap lagi.";$("msg").hidden=false}
 const save=(id,patch)=>col.doc(id).update(patch).then(()=>$("msg").hidden=true,fail);
+const COL=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948"];
+function pie(){
+ const sums=CATS.map(c=>items.filter(i=>(CATS.includes(i.cat)?i.cat:"Lain-lain")===c).reduce((t,i)=>t+Math.max(0,+i.harga||0),0));
+ const all=sums.reduce((a,b)=>a+b,0);
+ $("ch").hidden=!all;$("pe").hidden=!!all;
+ if(!all)return;
+ let at=0;const parts=[],rows=[];
+ sums.forEach((v,n)=>{if(!v)return;const end=at+v/all*100;parts.push(COL[n]+" "+at+"% "+end+"%");at=end;
+  const dot=el("i");dot.style.background=COL[n];
+  rows.push(el("li",{},dot,el("span",{textContent:CATS[n]}),el("b",{textContent:rm(v)+" ("+Math.round(v/all*100)+"%)"})))});
+ $("pie").style.background="conic-gradient("+parts.join(",")+")";
+ $("leg").replaceChildren(...rows);
+}
 function totals(){
+ pie();
  let b=0,h=0,d=0,done=0;
  for(const i of items){b+=+i.bajet||0;h+=+i.harga||0;d+=+i.bayar||0;if(i.done)done++}
  $("sB").textContent=rm(b);$("sH").textContent=rm(h);$("sD").textContent=rm(d);$("sK").textContent=rm(h-d);
