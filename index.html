@@ -8,9 +8,7 @@
 <style>
 body{margin:0}[hidden]{display:none!important}
 /* satu lajur: ringkasan, kemudian kumpulan tugasan */
-:root{--bg:#f4f6f3;--card:#ffffff;--fg:#1f2a24;--muted:#5f6d65;--line:#d9e0da;--accent:#2f6b4f;--on:#ffffff;--warn:#a2462f;--f:'Inter',system-ui,sans-serif;--d:'Fraunces',Georgia,serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121714;--card:#1b221e;--fg:#e8eee9;--muted:#9daca3;--line:#2e3a33;--accent:#83c4a3;--on:#10150f;--warn:#e79a83;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#121714;--card:#1b221e;--fg:#e8eee9;--muted:#9daca3;--line:#2e3a33;--accent:#83c4a3;--on:#10150f;--warn:#e79a83;color-scheme:dark}
+:root{--bg:#7f97aa;--card:#ffffff;--fg:#1f2a33;--muted:#53636f;--line:#d3dde5;--accent:#3f5a72;--on:#ffffff;--warn:#a2462f;--f:'Inter',system-ui,sans-serif;--d:'Fraunces',Georgia,serif}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--f);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px}
 main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
@@ -40,11 +38,20 @@ button{background:none;border:0;padding:10px;color:var(--accent);font-weight:600
 #leg li{display:flex;gap:8px;align-items:baseline;padding:3px 0}
 #leg i{width:10px;height:10px;border-radius:2px;flex:none}
 #leg span{flex:1;min-width:0}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(#5c7489,#8097aa 55%,#586f84)}
+html{background:#5c7489}body{background:transparent;min-height:100vh}
+main>header{text-align:center;color:#fff}
+main>header .sub{color:#fff}
+.logo{display:block;width:210px;margin:0 auto 8px}
+.bar{background:rgba(255,255,255,.35)}.bar i{background:#e8c99b}
+.sum,main>section,#list>section,.add{background:rgba(247,249,251,.95);border-radius:14px;padding:14px}
+#msg{background:#fff;border-radius:8px;padding:8px}
+.det input,.add input,.add select{background:#eef2f5}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Checklist Tunang</h1><p class="sub" id="prog">Memuatkan senarai…</p><div class="bar"><i id="fill"></i></div><p class="sub">Disimpan online. Sesiapa yang ada link penuh boleh tengok dan ubah.</p></header>
+<header><img class="logo" src="logo.png" alt="Monogram SW"><h1>Checklist Tunang</h1><p class="sub" id="prog">Memuatkan senarai…</p><div class="bar"><i id="fill"></i></div><p class="sub">Disimpan online. Sesiapa yang ada link penuh boleh tengok dan ubah.</p></header>
 <dl class="sum"><div><dt>Jumlah bajet</dt><dd id="sB">RM 0</dd></div><div><dt>Jumlah harga</dt><dd id="sH">RM 0</dd></div><div><dt>Dah dibayar</dt><dd id="sD">RM 0</dd></div><div><dt>Baki bayaran</dt><dd id="sK">RM 0</dd></div></dl>
 <section><h2>Perbelanjaan</h2><p class="sub" id="pe">Isi Harga (RM) pada mana-mana item untuk lihat carta.</p><div class="chart" id="ch" hidden><div id="pie" role="img" aria-label="Carta bulatan perbelanjaan ikut kategori"></div><ul id="leg"></ul></div></section>
 <p id="msg" hidden></p>
