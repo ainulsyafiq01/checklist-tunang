@@ -38,12 +38,14 @@ button{background:none;border:0;padding:10px;color:var(--accent);font-weight:600
 </head>
 <body>
 <main>
-<header><h1>Checklist Tunang</h1><p class="sub" id="prog">Memuatkan senarai…</p><div class="bar"><i id="fill"></i></div><p class="sub">Perubahan disimpan pada peranti anda sahaja dan tidak sync.</p></header>
+<header><h1>Checklist Tunang</h1><p class="sub" id="prog">Memuatkan senarai…</p><div class="bar"><i id="fill"></i></div><p class="sub">Disimpan online. Sesiapa yang ada link penuh boleh tengok dan ubah.</p></header>
 <dl class="sum"><div><dt>Jumlah bajet</dt><dd id="sB">RM 0</dd></div><div><dt>Jumlah harga</dt><dd id="sH">RM 0</dd></div><div><dt>Dah dibayar</dt><dd id="sD">RM 0</dd></div><div><dt>Baki bayaran</dt><dd id="sK">RM 0</dd></div></dl>
 <p id="msg" hidden></p>
 <div id="list"></div>
 <form class="add" id="add" hidden><h2>Tambah item</h2><input id="nt" placeholder="Contoh: Baju tunang" required><select id="nc"></select><button>Tambah</button></form>
 </main>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
 <script>
 const CATS=["Dewan, makanan & pelamin","Cincin","Hantaran","MUA","Photographer","Lain-lain"];
 const $=id=>document.getElementById(id);
@@ -85,15 +87,31 @@ $("nc").append(...CATS.map(c=>el("option",{textContent:c})));
 $("add").onsubmit=e=>{e.preventDefault();const task=$("nt").value.trim();if(!task)return;
  col.doc("t"+Date.now()).set({task,cat:$("nc").value,done:false,order:Date.now()}).then(()=>$("nt").value="",fail)};
 const SEED=[{"cat": "Dewan, makanan & pelamin", "done": false, "order": 1, "task": "Survey & booking dewan", "id": "a01"}, {"cat": "Dewan, makanan & pelamin", "done": false, "order": 2, "task": "Pilih katering & menu", "id": "a02"}, {"cat": "Dewan, makanan & pelamin", "done": false, "order": 3, "task": "Pilih pelamin", "id": "a03"}, {"cat": "Cincin", "done": false, "order": 5, "task": "Beli cincin tunang", "id": "a05"}, {"cat": "Hantaran", "done": false, "order": 7, "task": "Beli barang hantaran", "id": "a07"}, {"cat": "Hantaran", "done": false, "order": 8, "task": "Tempah gubahan", "id": "a08"}, {"cat": "MUA", "done": false, "order": 9, "task": "Survey & booking MUA", "id": "a09"}, {"cat": "MUA", "done": false, "order": 10, "task": "Bincang look & tema warna", "id": "a10"}, {"cat": "Photographer", "done": false, "order": 11, "task": "Survey & booking photographer", "id": "a11"}, {"cat": "Lain-lain", "done": false, "order": 1797937905061, "task": "Baju tunang", "id": "t1797937905061"}];
-let data=SEED;
-try{const s=JSON.parse(localStorage.getItem("tunang"));if(Array.isArray(s))data=s}catch(e){}
-const show=()=>{items=data.map(x=>({...x})).sort((a,b)=>a.order-b.order);render()};
-const put=()=>{try{localStorage.setItem("tunang",JSON.stringify(data));$("msg").hidden=true}catch(e){$("msg").textContent="Perubahan tak dapat disimpan pada peranti ini.";$("msg").hidden=false}show()};
-col={doc:id=>({
- update:async p=>{data=data.map(x=>x.id===id?{...x,...p}:x);put()},
- set:async p=>{data=[...data,{...p,id}];put()},
- delete:async()=>{data=data.filter(x=>x.id!==id);put()}})};
-$("add").hidden=false;show();
+const firebaseConfig={apiKey:"AIzaSyAzkl2j9UgWawmqEaZS89GPQcXu9e6il6w",authDomain:"checklist-tunang.firebaseapp.com",projectId:"checklist-tunang",storageBucket:"checklist-tunang.firebasestorage.app",messagingSenderId:"1086970041104",appId:"1:1086970041104:web:e7c0377f27f697ebd44b95"};
+const stop=t=>{$("prog").textContent=t};
+const onError=e=>stop(e&&e.code==="permission-denied"?"Akses ditolak. Semak tab Rules di Firebase dan pastikan link penuh digunakan.":"Tak dapat sambung. Semak internet dan buka semula.");
+(async()=>{
+ let key=location.hash.slice(1);
+ try{if(key)localStorage.setItem("tunang-key",key);else key=localStorage.getItem("tunang-key")||""}catch(e){}
+ if(!/^[A-Za-z0-9_-]{20,}$/.test(key)){stop("Buka app ni guna link penuh yang ada kod selepas tanda #.");return}
+ if(!window.firebase||!firebase.firestore){stop("Tak dapat sambung. Semak internet dan buka semula.");return}
+ firebase.initializeApp(firebaseConfig);
+ const db=firebase.firestore(),list=db.collection("lists").doc(key);
+ col=list.collection("tasks");
+ let first=SEED;
+ try{const s=JSON.parse(localStorage.getItem("tunang"));if(Array.isArray(s))first=s}catch(e){}
+ try{
+  const flag=list.collection("meta").doc("seed");
+  await db.runTransaction(async t=>{
+   if((await t.get(flag)).exists)return;
+   for(const {id,...x} of first)t.set(col.doc(id),x);
+   t.set(flag,{at:Date.now()});
+  });
+ }catch(e){onError(e);return}
+ $("add").hidden=false;
+ col.onSnapshot(s=>{items=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.order-b.order);render()},onError);
+})();
+window.addEventListener("hashchange",()=>location.reload());
 </script>
 </body>
 </html>
