@@ -47,6 +47,11 @@ main>header .sub{color:#fff}
 .sum,main>section,#list>section,.add{background:rgba(247,249,251,.95);border-radius:14px;padding:14px}
 #msg{background:#fff;border-radius:8px;padding:8px}
 .det input,.add input,.add select{background:#eef2f5}
+.cathead,.ren{display:flex;align-items:center;gap:6px;margin-bottom:6px}
+.cathead h2{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.ren input{flex:1;min-width:0;font-size:16px;background:#eef2f5;border:1px solid var(--line);border-radius:6px;padding:8px}
+.ren button{padding:8px}
+#list{display:flex;flex-direction:column;gap:12px}
 </style>
 </head>
 <body>
@@ -56,6 +61,7 @@ main>header .sub{color:#fff}
 <section><h2>Perbelanjaan</h2><p class="sub" id="pe">Isi Harga (RM) pada mana-mana item untuk lihat carta.</p><div class="chart" id="ch" hidden><div id="pie" role="img" aria-label="Carta bulatan perbelanjaan ikut kategori"></div><ul id="leg"></ul></div></section>
 <p id="msg" hidden></p>
 <div id="list"></div>
+<form class="add" id="addcat" hidden><h2>Tambah kategori</h2><input id="cn" placeholder="Contoh: Baju" aria-label="Nama kategori baru" required maxlength="60"><button>Tambah kategori</button></form>
 <form class="add" id="add" hidden><h2>Tambah item</h2><input id="nt" placeholder="Contoh: Baju tunang" required><select id="nc"></select><button>Tambah</button></form>
 </main>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
@@ -63,21 +69,27 @@ main>header .sub{color:#fff}
 <script>
 const CATS=["Dewan, makanan & pelamin","Cincin","Hantaran","MUA","Photographer","Lain-lain"];
 const $=id=>document.getElementById(id);
-let items=[],open=null,col=null,pending=false;
+let items=[],open=null,col=null,pending=false,names={},catDoc=null,edit=null,draft="";
+const OTHER="Lain-lain";
+const catIds=()=>[...CATS.filter(c=>c!==OTHER),...Object.keys(names).filter(k=>!CATS.includes(k)).sort(),OTHER].filter(c=>c===OTHER||names[c]!==false);
+const label=c=>names[c]||c;
+const catOf=i=>catIds().includes(i.cat)?i.cat:OTHER;
+const saveCat=(id,v)=>catDoc.set({[id]:v},{merge:true}).then(()=>$("msg").hidden=true,fail);
+const taken=(v,id)=>catIds().some(c=>c!==id&&label(c).toLowerCase()===v.toLowerCase());
 const rm=n=>"RM "+n.toLocaleString("en-MY",{maximumFractionDigits:2});
 const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k);return e};
 function fail(){$("msg").textContent="Tak dapat simpan. Cuba semula sekejap lagi.";$("msg").hidden=false}
 const save=(id,patch)=>col.doc(id).update(patch).then(()=>$("msg").hidden=true,fail);
-const COL=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948"];
+const COL=["#2a78d6","#1baf7a","#eda100","#008300","#4a3aa7","#e34948","#e87ba4","#eb6834","#6b7785","#0f766e","#8b5e34","#b0208c"];
 function pie(){
- const sums=CATS.map(c=>items.filter(i=>(CATS.includes(i.cat)?i.cat:"Lain-lain")===c).reduce((t,i)=>t+Math.max(0,+i.harga||0),0));
+ const ids=catIds(),sums=ids.map(c=>items.filter(i=>catOf(i)===c).reduce((t,i)=>t+Math.max(0,+i.harga||0),0));
  const all=sums.reduce((a,b)=>a+b,0);
  $("ch").hidden=!all;$("pe").hidden=!!all;
  if(!all)return;
  let at=0;const parts=[],rows=[];
- sums.forEach((v,n)=>{if(!v)return;const end=at+v/all*100;parts.push(COL[n]+" "+at+"% "+end+"%");at=end;
-  const dot=el("i");dot.style.background=COL[n];
-  rows.push(el("li",{},dot,el("span",{textContent:CATS[n]}),el("b",{textContent:rm(v)+" ("+Math.round(v/all*100)+"%)"})))});
+ sums.forEach((v,n)=>{if(!v)return;const end=at+v/all*100;parts.push(COL[n%COL.length]+" "+at+"% "+end+"%");at=end;
+  const dot=el("i");dot.style.background=COL[n%COL.length];
+  rows.push(el("li",{},dot,el("span",{textContent:label(ids[n])}),el("b",{textContent:rm(v)+" ("+Math.round(v/all*100)+"%)"})))});
  $("pie").style.background="conic-gradient("+parts.join(",")+")";
  $("leg").replaceChildren(...rows);
 }
@@ -94,24 +106,41 @@ function card(i){
  const t=el("button",{type:"button",textContent:open===i.id?"Tutup":"Butiran",onclick:()=>{open=open===i.id?null:i.id;render()}});
  const box=el("div",{className:"item"+(i.done?" done":"")},el("div",{className:"row"},c,el("span",{className:"name",textContent:i.task}),t));
  if(open===i.id){
-  const f=(k,label,num,wide)=>{const n=el("input",{id:k+i.id,type:num?"number":"text",value:i[k]??"",onchange:()=>save(i.id,{[k]:num?(n.value===""?"":Math.max(0,+n.value||0)):n.value})});
+  const f=(k,label,num,wide)=>{const n=el("input",{id:k+i.id,type:num?"number":"text",value:i[k]??"",onchange:()=>{if(k==="task"&&!n.value.trim()){n.value=i.task;return}save(i.id,{[k]:num?(n.value===""?"":Math.max(0,+n.value||0)):n.value.trim()})}});
    if(num){n.inputMode="decimal";n.min=0}
    return el("label",{className:wide?"wide":""},label,n)};
   let sure=false;
   const x=el("button",{type:"button",className:"del",textContent:"Buang item",onclick:()=>{if(!sure){sure=true;x.textContent="Tekan sekali lagi untuk buang";return}col.doc(i.id).delete().catch(fail)}});
-  box.append(el("div",{className:"det"},f("bajet","Bajet (RM)",1),f("harga","Harga (RM)",1),f("bayar","Dibayar (RM)",1),f("vendor","Vendor",0,1),f("nota","Nota",0,1),x));
+  box.append(el("div",{className:"det"},f("task","Nama item",0,1),f("bajet","Bajet (RM)",1),f("harga","Harga (RM)",1),f("bayar","Dibayar (RM)",1),f("vendor","Vendor",0,1),f("nota","Nota",0,1),x));
  }
  return box;
 }
+function head(id){
+ if(edit!==id)return el("div",{className:"cathead"},el("h2",{textContent:label(id)}),el("button",{type:"button",textContent:"Ubah",ariaLabel:"Ubah nama kategori "+label(id),onclick:()=>{edit=id;draft=label(id);render();document.querySelector(".ren input")?.focus()}}));
+ const n=el("input",{id:"ren",value:draft,ariaLabel:"Nama kategori",required:true,maxLength:60,oninput:()=>draft=n.value});
+ const done=()=>{edit=null;document.activeElement?.blur();render()};
+ return el("form",{className:"ren",onsubmit:e=>{e.preventDefault();const v=draft.trim();if(!v)return;
+   if(taken(v,id)){$("msg").textContent="Kategori dengan nama tu dah ada.";$("msg").hidden=false;return}
+   saveCat(id,v);done()}},n,el("button",{textContent:"Simpan"}),el("button",{type:"button",textContent:"Batal",onclick:done}));
+}
 function render(){
  totals();
- if(document.activeElement&&document.activeElement.closest(".det")&&document.activeElement.tagName==="INPUT"){pending=true;return}
+ const a=document.activeElement;
+ if(a&&a.tagName==="INPUT"&&a.closest(".det,.ren")){pending=true;return}
  pending=false;
- $("list").replaceChildren(...CATS.map(cat=>{const g=items.filter(i=>(CATS.includes(i.cat)?i.cat:"Lain-lain")===cat);
-  return g.length?el("section",{},el("h2",{textContent:cat}),...g.map(card)):""}));
+ const ids=catIds(),pick=$("nc").value;
+ $("nc").replaceChildren(...ids.map(c=>el("option",{value:c,textContent:label(c)})));
+ if(ids.includes(pick))$("nc").value=pick;
+ if(!catDoc)return;
+ $("list").replaceChildren(...ids.map(cat=>{const g=items.filter(i=>catOf(i)===cat),s=el("section",{},head(cat),...g.map(card));
+  if(!g.length){s.append(el("p",{className:"sub",textContent:"Belum ada item."}));
+   if(cat!==OTHER)s.append(el("button",{type:"button",className:"del",textContent:"Buang kategori",onclick:()=>saveCat(cat,false)}))}
+  return s}));
 }
 document.addEventListener("focusout",()=>setTimeout(()=>{if(pending)render()}));
-$("nc").append(...CATS.map(c=>el("option",{textContent:c})));
+$("addcat").onsubmit=e=>{e.preventDefault();const v=$("cn").value.trim();if(!v)return;
+ if(taken(v)){$("msg").textContent="Kategori dengan nama tu dah ada.";$("msg").hidden=false;return}
+ saveCat("c"+Date.now(),v);$("cn").value="";$("cn").blur()};
 $("add").onsubmit=e=>{e.preventDefault();const task=$("nt").value.trim();if(!task)return;
  col.doc("t"+Date.now()).set({task,cat:$("nc").value,done:false,order:Date.now()}).then(()=>$("nt").value="",fail)};
 const SEED=[{"cat": "Dewan, makanan & pelamin", "done": false, "order": 1, "task": "Survey & booking dewan", "id": "a01"}, {"cat": "Dewan, makanan & pelamin", "done": false, "order": 2, "task": "Pilih katering & menu", "id": "a02"}, {"cat": "Dewan, makanan & pelamin", "done": false, "order": 3, "task": "Pilih pelamin", "id": "a03"}, {"cat": "Cincin", "done": false, "order": 5, "task": "Beli cincin tunang", "id": "a05"}, {"cat": "Hantaran", "done": false, "order": 7, "task": "Beli barang hantaran", "id": "a07"}, {"cat": "Hantaran", "done": false, "order": 8, "task": "Tempah gubahan", "id": "a08"}, {"cat": "MUA", "done": false, "order": 9, "task": "Survey & booking MUA", "id": "a09"}, {"cat": "MUA", "done": false, "order": 10, "task": "Bincang look & tema warna", "id": "a10"}, {"cat": "Photographer", "done": false, "order": 11, "task": "Survey & booking photographer", "id": "a11"}, {"cat": "Lain-lain", "done": false, "order": 1797937905061, "task": "Baju tunang", "id": "t1797937905061"}];
@@ -136,7 +165,9 @@ const onError=e=>stop(e&&e.code==="permission-denied"?"Akses ditolak. Semak tab 
    t.set(flag,{at:Date.now()});
   });
  }catch(e){onError(e);return}
- $("add").hidden=false;
+ $("add").hidden=false;$("addcat").hidden=false;
+ catDoc=list.collection("meta").doc("cats");
+ catDoc.onSnapshot(s=>{names=s.data()||{};render()},onError);
  col.onSnapshot(s=>{items=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.order-b.order);render()},onError);
 })();
 window.addEventListener("hashchange",()=>location.reload());
